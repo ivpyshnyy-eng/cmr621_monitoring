@@ -3,7 +3,7 @@
 
 Usage:
     check_mikrotik_wifi_cmr621.py -H <address> -C <community>
-        --mode caps --expected 4
+        --mode caps --expected 4 [--running-states running,run]
     check_mikrotik_wifi_cmr621.py -H <address> -C <community>
         --mode clients --min-clients 1
 
@@ -12,8 +12,10 @@ The plugin reads the wireless objects of MIKROTIK-MIB
 
     caps     on a controller, `mtxrWlCMRemoteTable`
              (`.1.3.6.1.4.1.14988.1.1.1.11`): the CAPs registered at the
-             controller, their name and state. CRITICAL when the table
-             holds fewer rows than the number the inventory expects.
+             controller, their name and state. CRITICAL when fewer CAPs
+             than the number the inventory expects are registered, or,
+             with --running-states, fewer CAPs than expected are in one of
+             the listed states.
     clients  on an access point, `mtxrWlRtabEntryCount`
              (`.1.3.6.1.4.1.14988.1.1.1.4`): the number of associated
              clients. WARNING when it stays below the minimum. On CAPsMAN
@@ -32,8 +34,10 @@ The plugin reads the wireless objects of MIKROTIK-MIB
 
 The state column of a registered CAP is reported verbatim: in the current
 revision of MIKROTIK-MIB `mtxrWlCMRemoteState` is a string, older revisions
-carry a number, so the value is printed as it arrives and a decoding can be
-added once the live survey shows what the devices return.
+carry a number. --running-states takes the values that the live survey shows
+for a working CAP, compared case-insensitively. Without it a registered CAP
+counts whatever its state, so no state value is assumed. When only the entry
+count scalar answers, the states are unknown and the scalar is used as is.
 """
 
 import argparse
@@ -145,6 +149,16 @@ def registered_caps(address, community, timeout):
     return caps
 
 
+def parse_states(text):
+    """Return the lower case state names of a comma separated list."""
+    return {part.strip().lower() for part in text.split(",") if part.strip()}
+
+
+def is_running(state, running_states):
+    """Return True when a CAP state is one of the working states."""
+    return state.strip().strip('"').lower() in running_states
+
+
 def main():
     parser = PluginArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("-H", "--hostname", required=True)
@@ -153,6 +167,9 @@ def main():
                         help="caps on a controller, clients on an access point")
     parser.add_argument("--expected", type=int, default=0,
                         help="CAPs the inventory assigns to the controller")
+    parser.add_argument("--running-states", default="",
+                        help="comma separated CAP states that count as working, "
+                             "empty counts every registered CAP")
     parser.add_argument("--min-clients", type=int, default=0,
                         help="clients the access point is expected to serve")
     parser.add_argument("--timeout", type=int, default=10, help="timeout of one SNMP request")
@@ -164,6 +181,7 @@ def main():
         raise PluginError("invalid SNMP community characters")
     if args.expected < 0 or args.min_clients < 0:
         raise PluginError("invalid thresholds")
+    running_states = parse_states(args.running_states)
 
     if args.mode == "caps":
         try:
@@ -173,8 +191,13 @@ def main():
             # altogether; the entry count scalar below is the last resort
             # before UNKNOWN.
             caps = []
-        count = len(caps)
-        if count == 0:
+        registered = len(caps)
+        count = registered
+        not_running = []
+        if running_states and caps:
+            not_running = [cap for cap in caps if not is_running(cap[2], running_states)]
+            count = registered - len(not_running)
+        if registered == 0:
             # The table walk is empty: fall back to the entry count scalar
             # so a firmware that populates the scalar but not the table
             # still reports a number.
@@ -190,14 +213,21 @@ def main():
             state = CRITICAL
         else:
             state = OK
-        summary = "{0} CAPs registered, expected {1}".format(count, args.expected)
-        perfdata = "caps={0};{1}".format(count, args.expected)
+        if running_states and caps:
+            summary = "{0} of {1} registered CAPs running, expected {2}".format(
+                count, registered, args.expected)
+            if not_running:
+                summary += ", not running: {0}".format(
+                    ", ".join("{0} ({1})".format(cap[1], cap[2]) for cap in not_running))
+        else:
+            summary = "{0} CAPs registered, expected {1}".format(count, args.expected)
+        # Nagios range "N:" alerts below N, the check is critical below the
+        # expected number and has no warning level
+        perfdata = "caps={0};;{1}:".format(count, args.expected)
         details = [
             "CAP {0}: state {1}, address {2}".format(name, cap_state, cap_address)
             for _, name, cap_state, cap_address in caps
         ]
-        if details and count != len(caps):
-            details.append("entry count scalar {0}, table rows {1}".format(count, len(caps)))
     else:
         count = read_int_oid(args.hostname, args.community, RTAB_ENTRY_COUNT, args.timeout)
         if count is None:
@@ -207,7 +237,7 @@ def main():
             )
         state = WARNING if count < args.min_clients else OK
         summary = "{0} associated clients, minimum {1}".format(count, args.min_clients)
-        perfdata = "clients={0};{1}".format(count, args.min_clients)
+        perfdata = "clients={0};{1}:".format(count, args.min_clients)
         details = []
 
     print("{0} - {1}|{2}".format(STATE_NAMES[state], summary, perfdata))

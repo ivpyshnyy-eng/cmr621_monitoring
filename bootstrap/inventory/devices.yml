@@ -28,13 +28,13 @@ admin_contact: omdadmin
 #   min_clients   the minimum number of clients a CAP must serve, overrides
 #                 thresholds.wifi.min_clients; 0 keeps the service
 #                 informational. It arms the service only together with
- #                 clients_checks, see below.
- #   clients_checks  render the Associated wireless clients service of a
- #                 CAP, default false. The live survey of 2026-12-12 showed
- #                 that the current CAP firmware does not populate the
- #                 MIKROTIK-MIB registration table, so the service reports
- #                 UNKNOWN on every check; set it to true only after a
- #                 firmware upgrade or a confirmed alternative object.
+#                 clients_checks, see below.
+#   clients_checks  render the Associated wireless clients service of a
+#                 CAP, default false. The live survey of 2026-12-12 showed
+#                 that the current CAP firmware does not populate the
+#                 MIKROTIK-MIB registration table, so the service reports
+#                 UNKNOWN on every check; set it to true only after a
+#                 firmware upgrade or a confirmed alternative object.
 #   ipam_address the address that the IPAM reports, kept for comparison
 #   ipam_tags    the IPAM tags the device carries, the audit trail of the
 #                hostgroup classification
@@ -80,6 +80,12 @@ thresholds:
     # clients_checks: true on a device; the 2026-12-12 live survey keeps it
     # false on the current CAP firmware.
     min_clients: 0
+    # CAP states of mtxrWlCMRemoteState that count as a working CAP,
+    # compared case-insensitively, letters, digits, spaces, periods, underscores
+    # and hyphens only. Empty counts every registered CAP. Fill it
+    # with the state values that the CAPsMAN registered CAPs service shows
+    # for working CAPs, no value is assumed in advance.
+    cap_running_states: []
 
 devices:
   - id: rtr1.academy

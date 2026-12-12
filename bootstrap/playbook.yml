@@ -190,6 +190,17 @@
             monitoring_inventory.devices | map(attribute='id') | list | unique | list | length
         fail_msg: "The inventory contains a duplicate host name."
 
+    - name: Validate the CAP states that count as a working CAP
+      ansible.builtin.assert:
+        that:
+          - item is string
+          - item is match('^[A-Za-z0-9_. -]+$')
+        fail_msg: >-
+          thresholds.wifi.cap_running_states contains {{ item }}; use only
+          letters, digits, spaces, periods, underscores or hyphens, because the
+          value reaches the Naemon command line.
+      loop: "{{ monitoring_inventory.thresholds.wifi.cap_running_states | default([]) }}"
+
     - name: Find the project configuration files of previous deployments
       ansible.builtin.find:
         paths: "/omd/sites/{{ omd_site }}/etc/naemon/conf.d"

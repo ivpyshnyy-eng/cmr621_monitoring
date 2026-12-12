@@ -128,7 +128,7 @@ define service {
     use cmr621-generic-service
     host_name {{ device.id }}
     service_description CAPsMAN registered CAPs
-    check_command check_mikrotik_caps_cmr621!{{ device.expected_caps }}
+    check_command check_mikrotik_caps_cmr621!{{ device.expected_caps }}!{{ monitoring_inventory.thresholds.wifi.cap_running_states | default([]) | join(',') }}
     contacts {{ monitoring_inventory.admin_contact | default('omdadmin', true) }}
     max_check_attempts 3
     check_interval 5
