@@ -176,9 +176,15 @@ wireless objects of MIKROTIK-MIB (`1.3.6.1.4.1.14988`):
 
 - `CAPsMAN registered CAPs` on the controllers (`capsman_role: controller`):
   it walks `mtxrWlCMRemoteTable` (`.1.3.6.1.4.1.14988.1.1.1.11`) and reports
-  the registered CAPs with their name and state; CRITICAL when the table
-  holds fewer rows than `expected_caps` in the inventory. The state column is
-  reported verbatim until its enumeration is confirmed on the device.
+  the registered CAPs with their name and state; CRITICAL when fewer CAPs
+  than `expected_caps` in the inventory are registered. The state column is
+  reported verbatim. `thresholds.wifi.cap_running_states` lists the state
+  values of a working CAP, compared case-insensitively; once it is filled a
+  registered CAP in any other state no longer counts, so a CAP that stays in
+  the table but does not work turns the check CRITICAL. The list is empty
+  until the state values of working CAPs are read from the service output,
+  no value is assumed. The performance data uses the Nagios range
+  `expected:`, an alert below the expected count.
 - `Associated wireless clients` on the CAPs (`capsman_role: cap`): it reads
   `mtxrWlRtabEntryCount` (`.1.3.6.1.4.1.14988.1.1.1.4`); WARNING when the
   count stays below the minimum. On CAPsMAN the clients may live in the
@@ -186,7 +192,7 @@ wireless objects of MIKROTIK-MIB (`1.3.6.1.4.1.14988`):
   CAP, so the minimum is 0 by default (`thresholds.wifi.min_clients`) and
   the service stays informational until the live survey shows where the
   clients are counted; a positive `min_clients` on a device entry arms it,
-   and the service renders only with `clients_checks: true`, see below.
+  and the service renders only with `clients_checks: true`, see below.
 
 The wireless tables of MIKROTIK-MIB are populated only by the firmwares that
 implement them. A firmware that does not populate them ends the check with
