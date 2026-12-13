@@ -1,7 +1,8 @@
 # Planned checks per device class
 
 Additional checks, on top of the checks that are already implemented: host
-alive, SNMP agent and uptime, the power supply state of rtr1.academy, for the
+alive, SNMP agent and uptime, the power supply state and the default route of
+rtr1.academy, for the
 enabled Cisco devices the CPU load and memory usage, for the MikroTik router
 gw1.academy CPU load and memory usage, and, for the interfaces in scope,
 status, utilization, errors and discards.
@@ -65,6 +66,19 @@ snmpwalk -v2c -c <community> <address> 1.3.6.1.2.1.25.2.3.1     # hrStorageTable
 - **Open:** is the default route static or learned? A learned route changes
   the table during a convergence, the check needs a grace period to avoid
   false positives.
+- **Status:** implemented in Git as the `Default route` service of
+  `rtr1.academy`, pending deployment. The plugin reads the standard
+  `ipRouteTable` of IP-MIB and the operational state of the interface the
+  route points to; the next hop is not probed with ICMP. The route type and
+  the protocol are reported, so a static and a learned default route are
+  distinguishable in the output. The grace period comes from the check
+  attempts: three attempts one minute apart. The live objects are not
+  confirmed yet, the walk below is the first step of the deployment
+  verification, see [checks.md](checks.md):
+
+  ```sh
+  snmpwalk -v2c -c <community> 10.7.0.101 1.3.6.1.2.1.4.21.1
+  ```
 
 ## 2. Unexpected restart of the device
 
@@ -365,7 +379,7 @@ wireless state is partial and has to be verified first.
 | Memory usage (implemented) | MikroTik router | low | high | HOST-RESOURCES-MIB confirmed |
 | Up-link interfaces in the inventory | switches and router | low | high | deployed for the switches |
 | Board health | MikroTik devices | low | medium | the MIKROTIK-MIB objects |
-| Default route and next hop | edge router | medium | high | the routing protocol |
+| Default route and next hop (implemented) | edge router | medium | high | IP-MIB confirmed, live route pending |
 | PoE budget | switches | medium | medium | not applicable, no PoE |
 | Associated clients (disabled in the inventory) | WiFi devices | high | high | a firmware that populates the table, or an alternative object |
 | Radio state | WiFi devices | high | high | the wireless objects confirmed |

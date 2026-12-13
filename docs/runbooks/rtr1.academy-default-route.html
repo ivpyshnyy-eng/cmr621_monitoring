@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbook // Default route on rtr1.academy // CMR621</title>
+<meta name="description" content="Operator runbook for the Default route CRITICAL alert on the Cisco ISR4431 router rtr1.academy (10.7.0.101).">
+<link rel="stylesheet" href="t2.css">
+</head>
+<body>
+<div class="t2-scanlines" aria-hidden="true"></div>
+
+<main class="t2-shell">
+
+  <header class="t2-hud">
+    <div class="t2-hud__bar">
+      <span class="t2-hud__brand">SKYNET <strong>//</strong> NOC DIAGNOSTIC LINK</span>
+      <span class="t2-hud__signal"><span class="t2-pip" aria-hidden="true"></span> telemetry live</span>
+      <span>node cmr621 &middot; omd demo</span>
+    </div>
+
+    <p class="t2-kicker">Runbook &middot; service alert</p>
+    <h1 class="t2-title">Default route<span class="t2-cursor" aria-hidden="true">_</span></h1>
+    <p class="t2-subtitle">
+      rtr1.academy &middot; 10.7.0.101 &middot; Cisco ISR4431/K9 edge router &middot; host groups
+      <code class="t2-inline">network_devices</code>
+      <code class="t2-inline">cisco_routers</code>
+    </p>
+
+    <dl class="t2-meta">
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Host</dt>
+        <dd class="t2-meta__value">rtr1.academy</dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Address</dt>
+        <dd class="t2-meta__value">10.7.0.101</dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Service</dt>
+        <dd class="t2-meta__value">Default route</dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Alert state</dt>
+        <dd class="t2-meta__value"><span class="t2-state t2-state--critical">Critical</span></dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Duration</dt>
+        <dd class="t2-meta__value">read from the alert</dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Thresholds</dt>
+        <dd class="t2-meta__value">no numeric threshold &middot; state based</dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Check command</dt>
+        <dd class="t2-meta__value">check_<wbr>cisco_<wbr>default_<wbr>route_<wbr>cmr621</dd>
+      </div>
+      <div class="t2-meta__item">
+        <dt class="t2-meta__label">Contact / channel</dt>
+        <dd class="t2-meta__value">omdadmin &middot; Telegram</dd>
+      </div>
+    </dl>
+  </header>
+
+  <section class="t2-panel" aria-labelledby="signal">
+    <h2 class="t2-panel__title" id="signal"><span class="t2-panel__index">01</span> Signal</h2>
+
+    <pre class="t2-output"><span class="t2-output__tag">Plugin output, CRITICAL case</span>CRITICAL - default route via 10.5.5.1 on GigabitEthernet0/0/0 but the interface is down | default_routes=1 route_if_up=0
+0.0.0.0/0 via 10.5.5.1, GigabitEthernet0/0/0 (ifIndex 1), ifOperStatus down, proto static, type indirect</pre>
+
+    <p class="t2-hint">
+      The default route is still in the table, but the interface it points to is
+      not operational, so the site has no path to the ISP. The router itself
+      stays reachable from the management network, therefore the host check
+      stays green while the site is offline. This output was constructed from
+      the plugin contract: no alert of this service has been captured yet
+      because the service is not deployed.
+    </p>
+
+    <table class="t2-table">
+      <caption>Value by value</caption>
+      <thead>
+        <tr>
+          <th scope="col">Value</th>
+          <th scope="col">Meaning</th>
+          <th scope="col">Verdict</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>default_routes=1</code></td>
+          <td>A row with the destination <code>0.0.0.0</code> exists in <code>ipRouteTable</code>.</td>
+          <td>The route is present, so this alert is not a missing route.</td>
+        </tr>
+        <tr>
+          <td><code>route_if_up=0</code></td>
+          <td>The interface of the route is not in <code>ifOperStatus up(1)</code>.</td>
+          <td>This is the value that raises CRITICAL. The route points to a link that carries no traffic.</td>
+        </tr>
+        <tr>
+          <td><code>GigabitEthernet0/0/0</code></td>
+          <td>The interface the route uses, resolved from its name through <code>ifDescr</code>.</td>
+          <td>On this router it is the uplink to the ISP. The LAN link to <code>sw3.academy</code> is <code>GigabitEthernet0/0/1</code>.</td>
+        </tr>
+        <tr>
+          <td><code>via 10.5.5.1</code></td>
+          <td>The next hop of the route.</td>
+          <td>The ISP gateway. It is not probed with ICMP, the state of the interface is the evidence.</td>
+        </tr>
+        <tr>
+          <td><code>proto static, type indirect</code></td>
+          <td>The route was configured statically and has a next hop.</td>
+          <td>A learned default route would name its protocol, for example <code>ospf</code> or <code>bgp</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="t2-table">
+      <caption>Other results of the same check</caption>
+      <thead>
+        <tr>
+          <th scope="col">Output</th>
+          <th scope="col">Meaning</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>OK - default route via 10.5.5.1 on GigabitEthernet0/0/0 (static, indirect)</code></td>
+          <td>The normal state. The route is present and its interface is up. Acknowledge and record, no remediation.</td>
+        </tr>
+        <tr>
+          <td><code>CRITICAL - no default route in ipRouteTable</code></td>
+          <td>The device answered, but no row has the destination <code>0.0.0.0</code>. The site has no path to the internet even if the uplink is up.</td>
+        </tr>
+        <tr>
+          <td><code>CRITICAL - default route ... is invalid (hidden by the routing protocol)</code></td>
+          <td><code>ipRouteType = invalid(2)</code>. A routing protocol withdrew the route while the row still exists. The path is gone.</td>
+        </tr>
+        <tr>
+          <td><code>WARNING - default route on GigabitEthernet0/0/0 without a next hop (indirect route)</code></td>
+          <td>The route is marked indirect but carries no next hop. It cannot forward traffic as configured.</td>
+        </tr>
+        <tr>
+          <td><code>UNKNOWN - ... but the interface state is unknown</code></td>
+          <td>The device answered, but the interface reported <code>ifOperStatus unknown(4)</code> or the route row has no <code>ipRouteIfIndex</code>. This is a coverage gap, not proof of an outage.</td>
+        </tr>
+        <tr>
+          <td><code>UNKNOWN - SNMP request failed: ...</code></td>
+          <td>The SNMP walk failed, for example a timeout or a wrong community. The route state is unknown; triage the SNMP path first.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="t2-panel" aria-labelledby="measure">
+    <h2 class="t2-panel__title" id="measure"><span class="t2-panel__index">02</span> What the check measures</h2>
+
+    <p>
+      The service runs the local plugin
+      <code class="t2-inline">check_cisco_default_route_cmr621</code> over
+      SNMPv2c with the read-only community. The plugin walks the standard
+      <code class="t2-inline">ipRouteTable</code> of IP-MIB in one request,
+      selects the row whose destination is <code class="t2-inline">0.0.0.0</code>
+      and reads the operational state of the interface of that row with a single
+      <code class="t2-inline">snmpget</code>. No index is hardcoded and no vendor
+      MIB is required.
+    </p>
+
+    <table class="t2-table">
+      <caption>Objects</caption>
+      <thead>
+        <tr>
+          <th scope="col">Object</th>
+          <th scope="col">OID</th>
+          <th scope="col">Use</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ipRouteDest</code></td><td><code>1.3.6.1.2.1.4.21.1.1</code></td><td>select the row with the destination <code>0.0.0.0</code></td></tr>
+        <tr><td><code>ipRouteIfIndex</code></td><td><code>1.3.6.1.2.1.4.21.1.2</code></td><td>interface the route points to</td></tr>
+        <tr><td><code>ipRouteNextHop</code></td><td><code>1.3.6.1.2.1.4.21.1.7</code></td><td>next hop in the output</td></tr>
+        <tr><td><code>ipRouteType</code></td><td><code>1.3.6.1.2.1.4.21.1.8</code></td><td><code>1</code> other, <code>2</code> invalid, <code>3</code> direct, <code>4</code> indirect</td></tr>
+        <tr><td><code>ipRouteProto</code></td><td><code>1.3.6.1.2.1.4.21.1.9</code></td><td>static, local, ospf, bgp and the other values of the MIB</td></tr>
+        <tr><td><code>ifDescr</code></td><td><code>1.3.6.1.2.1.2.2.1.2</code></td><td>name of the interface of the route</td></tr>
+        <tr><td><code>ifOperStatus</code></td><td><code>1.3.6.1.2.1.2.2.1.8</code></td><td>operational state of that interface</td></tr>
+      </tbody>
+    </table>
+
+    <table class="t2-table">
+      <caption>Object definition</caption>
+      <thead>
+        <tr>
+          <th scope="col">Parameter</th>
+          <th scope="col">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Command</td><td><code>check_cisco_default_route_cmr621</code></td></tr>
+        <tr><td>Thresholds</td><td>No numeric threshold. A route on an up interface is OK, no route or a down interface is CRITICAL, an unreadable state is UNKNOWN.</td></tr>
+        <tr><td>Check interval</td><td>1 minute</td></tr>
+        <tr><td>Max attempts / retry</td><td>3 / 1 minute</td></tr>
+        <tr><td>Deadline</td><td>30 seconds for the whole check, below the service check timeout</td></tr>
+        <tr><td>Inventory gate</td><td><code>default_route_checks: true</code> on the Cisco device</td></tr>
+        <tr><td>Template</td><td><code>bootstrap/templates/devices.cfg.j2</code></td></tr>
+        <tr><td>Command definition</td><td><code>bootstrap/nagios/commands.cfg</code></td></tr>
+        <tr><td>Plugin</td><td><code>bootstrap/plugins/check_cisco_default_route_cmr621.py</code></td></tr>
+      </tbody>
+    </table>
+
+    <p class="t2-hint">
+      The service becomes active with the deployment of the revision that adds
+      it; until then it is absent from Thruk. The grace period comes from the
+      attempts: three checks one minute apart, so a route that disappears for
+      less than two minutes is not reported and a protocol convergence does not
+      alert. The next hop is not probed with ICMP, because the monitoring VM
+      does not have to reach it.
+    </p>
+  </section>
+
+  <section class="t2-panel" aria-labelledby="triage">
+    <h2 class="t2-panel__title" id="triage"><span class="t2-panel__index">03</span> Triage</h2>
+
+    <ol class="t2-steps">
+      <li>
+        <h3>Confirm the state and its history in Thruk</h3>
+        <p>
+          Open <a href="https://10.7.99.103:8443">https://10.7.99.103:8443</a>
+          as <code class="t2-inline">omdadmin</code>, go to the host
+          <code class="t2-inline">rtr1.academy</code> and open the service
+          <code class="t2-inline">Default route</code>. Read the state history,
+          the last check output and the notification log.
+        </p>
+        <ul class="t2-list">
+          <li>If the host itself is DOWN, the service result is secondary: restore reachability first.</li>
+          <li>A single CRITICAL during a maintenance window or an ISP intervention: verify the work in progress before changing anything.</li>
+          <li>CRITICAL that persists across several checks: continue with the device checks below.</li>
+          <li>Flapping between OK and CRITICAL: suspect a link flap or a protocol convergence; record both states and the timing.</li>
+        </ul>
+      </li>
+
+      <li>
+        <h3>Reproduce the plugin from the monitoring VM</h3>
+        <p>
+          Run the exact command of the service inside the monitoring container.
+          Read the community interactively so the secret never appears in the
+          shell history or in a log.
+        </p>
+<pre class="t2-code"><code>sudo docker compose -p cmr621_monitoring exec monitoring su - demo -c bash
+
+# inside the container
+read -rsp 'SNMP community: ' SNMP_COMMUNITY; echo
+/omd/sites/demo/local/lib/nagios/plugins/check_cisco_default_route_cmr621 \
+  -H 10.7.0.101 \
+  -C "$SNMP_COMMUNITY"
+unset SNMP_COMMUNITY</code></pre>
+        <p class="t2-hint">
+          The plugin is installed in
+          <code class="t2-inline">local/lib/nagios/plugins</code> by the
+          playbook. The community lives in the OMD resource file as
+          <code class="t2-inline">$USER2$</code> and must not be copied into
+          tickets or chat.
+        </p>
+      </li>
+
+      <li>
+        <h3>Read the route table and the interface directly</h3>
+<pre class="t2-code"><code>read -rsp 'SNMP community: ' SNMP_COMMUNITY; echo
+snmpwalk -v2c -c "$SNMP_COMMUNITY" -On 10.7.0.101 1.3.6.1.2.1.4.21.1
+unset SNMP_COMMUNITY</code></pre>
+        <p>
+          Find the row whose <code class="t2-inline">ipRouteDest</code> is
+          <code class="t2-inline">0.0.0.0</code>. Read its
+          <code class="t2-inline">ipRouteIfIndex</code>,
+          <code class="t2-inline">ipRouteNextHop</code>,
+          <code class="t2-inline">ipRouteType</code> and
+          <code class="t2-inline">ipRouteProto</code>, then query
+          <code class="t2-inline">1.3.6.1.2.1.2.2.1.8.&lt;ifIndex&gt;</code> for
+          the operational state of that interface. A row that shows
+          <code class="t2-inline">invalid(2)</code> or an index whose interface
+          is not <code class="t2-inline">up(1)</code> confirms the alert.
+        </p>
+      </li>
+
+      <li>
+        <h3>Read the routing state on the router itself</h3>
+        <p>Log in to rtr1.academy over SSH and collect:</p>
+<pre class="t2-code"><code>show ip route 0.0.0.0
+show ip route summary
+show ip interface brief | include GigabitEthernet0/0/0
+show interfaces GigabitEthernet0/0/0
+show logging | include LINEPROTO|ROUTING|OSPF|BGP</code></pre>
+        <p>
+          <code class="t2-inline">show ip route 0.0.0.0</code> names the source
+          of the route and the next hop.
+          <code class="t2-inline">show ip interface brief</code> confirms the
+          line protocol of the uplink.
+          <code class="t2-inline">show logging</code> may carry a line protocol
+          or routing message; the absence of a matching line does not clear the
+          alert.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="t2-panel" aria-labelledby="remediation">
+    <h2 class="t2-panel__title" id="remediation"><span class="t2-panel__index">04</span> Remediation</h2>
+
+    <h3>No default route in the table</h3>
+    <p>
+      The uplink may be up while the route is gone, which happens after a
+      configuration change or when a routing protocol withdraws the path.
+      Restore the configured route with the responsible network engineer. The
+      static command of this site is not recorded in the monitoring
+      configuration and must not be guessed: read the current configuration
+      with <code class="t2-inline">show running-config | include ip route</code>
+      and compare it with the approved baseline.
+    </p>
+
+    <h3>The interface of the route is down</h3>
+    <ul class="t2-list">
+      <li>
+        Check the physical link of <code class="t2-inline">GigabitEthernet0/0/0</code>:
+        the cable, the port on the ISP handoff and the LED of the port.
+      </li>
+      <li>
+        A <code class="t2-inline">line protocol is down</code> while the port is
+        administratively up points to the physical layer or to the ISP side, not
+        to the routing configuration.
+      </li>
+      <li>
+        If the interface was shut during maintenance, ask the engineer who
+        performed the work to restore it; do not undo another change blindly.
+      </li>
+      <li>
+        Whenever the uplink is unused at the same time, open a ticket with the
+        ISP and reference the circuit, not the monitoring alert.
+      </li>
+    </ul>
+
+    <h3>The route is invalid or the protocol withdrew it</h3>
+    <p>
+      <code class="t2-inline">ipRouteType = invalid(2)</code> means the routing
+      protocol keeps the row while the path is unusable. Read the neighbour
+      state of that protocol on the router and the log of the ISP side. Do not
+      convert the learned route into a static one as a quick fix: the change
+      belongs to the routing plan of the site and needs the approval of the
+      responsible engineer.
+    </p>
+
+    <h3>WARNING without a next hop</h3>
+    <p>
+      An indirect default route without a next hop cannot forward traffic. Check
+      the configuration of the route on the router. On this site the route is
+      expected to be static with the ISP gateway as next hop, so this output
+      indicates a misconfiguration rather than a link failure.
+    </p>
+
+    <h3>UNKNOWN</h3>
+    <p>
+      An UNKNOWN is a check problem until proven otherwise. Confirm that the SNMP
+      agent answers, that the walk of <code class="t2-inline">1.3.6.1.2.1.4.21.1</code>
+      returns data and that the device is not in the middle of an IOS upgrade or
+      a reload. If the interface reports <code class="t2-inline">unknown(4)</code>
+      after an IOS change, treat it as a coverage problem and update the check in
+      Git; do not change the threshold or disable the service on the VM.
+    </p>
+
+    <div class="t2-callout t2-callout--danger">
+      <span class="t2-callout__tag">Hard limits</span>
+      Never change the routing configuration of a live edge router without the
+      explicit approval of the responsible engineer and a maintenance window.
+      Never reload the router, change a threshold or edit the monitoring
+      configuration on the VM. The configuration is changed in Git and deployed
+      by the pipeline only. The community string never goes into a ticket, a
+      chat message or a screenshot.
+    </div>
+  </section>
+
+  <section class="t2-panel" aria-labelledby="escalation">
+    <h2 class="t2-panel__title" id="escalation"><span class="t2-panel__index">05</span> Escalation</h2>
+
+    <table class="t2-table">
+      <caption>Who acts, and when</caption>
+      <thead>
+        <tr>
+          <th scope="col">Level</th>
+          <th scope="col">Trigger</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>On duty operator</td>
+          <td>CRITICAL or WARNING received</td>
+          <td>Triage steps 1-4, acknowledge, record the plugin output and the device readings.</td>
+        </tr>
+        <tr>
+          <td>Network engineer</td>
+          <td>Confirmed missing or invalid route</td>
+          <td>Decide on the routing change, restore the path, record the change reference.</td>
+        </tr>
+        <tr>
+          <td>ISP support</td>
+          <td>The uplink is down on the ISP handoff or the circuit does not pass traffic</td>
+          <td>Ticket with the circuit reference, the interface state and the time of the first failure.</td>
+        </tr>
+        <tr>
+          <td>Cisco TAC</td>
+          <td>The interface stays down after the physical checks, or the SNMP tables stop answering</td>
+          <td>Case with <code>show interfaces</code>, <code>show ip route</code>, <code>show tech-support</code> and the plugin history.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="t2-hint">
+      Every state transition is delivered to the Telegram chat of the
+      <code class="t2-inline">omdadmin</code> contact: WARNING, CRITICAL and
+      UNKNOWN, plus the OK recovery, re-notified hourly while the state stays
+      non-OK.
+    </p>
+  </section>
+
+  <section class="t2-panel" aria-labelledby="verify">
+    <h2 class="t2-panel__title" id="verify"><span class="t2-panel__index">06</span> Verification and closure</h2>
+
+    <ol class="t2-steps">
+      <li>
+        <h3>Re-run the check</h3>
+        <p>
+          Run the plugin command from triage step 2 again, then reschedule the
+          service in Thruk. A healthy router returns
+          <code class="t2-inline">OK - default route via ... on ... (proto, type)</code>
+          with <code class="t2-inline">default_routes=1 route_if_up=1</code>.
+        </p>
+      </li>
+      <li>
+        <h3>Confirm the device state</h3>
+        <p>
+          <code class="t2-inline">show ip interface brief</code> has to report
+          <code class="t2-inline">up</code> and <code class="t2-inline">up</code>
+          for the uplink, and <code class="t2-inline">show ip route 0.0.0.0</code>
+          has to list the default route with the agreed next hop. Compare the
+          route source with the approved baseline.
+        </p>
+      </li>
+      <li>
+        <h3>Observe for 24 hours</h3>
+        <p>
+          Watch the service for a day for flapping or a repeated CRITICAL. Close
+          the ticket with the before and after values and with the maintenance
+          window reference.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="t2-panel" aria-labelledby="related">
+    <h2 class="t2-panel__title" id="related"><span class="t2-panel__index">07</span> References</h2>
+    <ul class="t2-list">
+      <li><a href="../checks.md">docs/checks.md</a> &mdash; the deployed checks, their commands and thresholds.</li>
+      <li><a href="../planned-checks.md">docs/planned-checks.md</a> &mdash; the default route plan and its open questions.</li>
+      <li><a href="../inventory.md">docs/inventory.md</a> &mdash; the inventory schema and the <code>default_route_checks</code> field.</li>
+      <li><a href="../troubleshooting.md">docs/troubleshooting.md</a> &mdash; known failure modes and diagnostics.</li>
+      <li><a href="../runbook.md">docs/runbook.md</a> &mdash; deploy, rollback and recovery procedures.</li>
+      <li><a href="rtr1.academy-power-supply.html">rtr1.academy-power-supply.html</a> &mdash; the power supply runbook of the same host.</li>
+      <li><code>bootstrap/inventory/devices.yml</code> &mdash; the rtr1.academy object, its interfaces and its host groups.</li>
+    </ul>
+  </section>
+
+  <footer class="t2-footer">
+    <span><strong>File</strong> docs/runbooks/rtr1.academy-default-route.html</span>
+    <span><strong>Runbook prepared</strong> 2026-12-14</span>
+    <span><strong>Theme</strong> t2.css</span>
+  </footer>
+
+</main>
+</body>
+</html>

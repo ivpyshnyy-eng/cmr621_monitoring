@@ -21,6 +21,7 @@ of the device.
 | Memory usage | `check_nwc_memory_cmr621`, `check_mikrotik_memory_cmr621` | enabled Cisco devices and `gw1.academy` | warning 80%, critical 90% |
 | Hardware health | `check_nwc_hardware_health_cmr621` | enabled Cisco switches | the thresholds of the vendor, read by the plugin |
 | Power supply | `check_cisco_power_cmr621` | enabled Cisco devices with `power_checks: true`, today `rtr1.academy` | no numeric threshold: a single supply on is OK with a note, a missing second supply is WARNING, off or not functioning is CRITICAL, unknown is UNKNOWN |
+| Default route | `check_cisco_default_route_cmr621` | enabled Cisco routers with `default_route_checks: true`, today `rtr1.academy` | no numeric threshold: a present default route on an up interface is OK, no route or a down interface is CRITICAL, an unreadable state is UNKNOWN |
 | STP topology changes | `check_stp_changes_cmr621` | enabled Cisco switches | per VLAN: warning above 6 changes in 60 min, critical when new changes keep arriving in 3 checks in a row |
 | CAPsMAN registered CAPs | `check_mikrotik_caps_cmr621` | WiFi controllers | critical below the expected CAP count |
 | Associated wireless clients | `check_mikrotik_clients_cmr621` | WiFi CAPs with `clients_checks: true`, today none | informational until a minimum is set, warning below it; disabled after the 2026-12-12 survey, the firmware does not populate the table |
@@ -100,6 +101,8 @@ Every network device with an address is enabled. The CPU and memory checks
 run on the Cisco devices and on the MikroTik router `gw1.academy`. The
 `Power supply` check runs on `rtr1.academy`, which carries
 `power_checks: true`; the Cisco switches keep the hardware health check. The
+`Default route` check runs on the same router, which carries
+`default_route_checks: true`. The
 other MikroTik devices receive the host alive and the SNMP agent and uptime
 checks until their resource objects are confirmed. The cameras stay disabled,
 they have no address yet. The interfaces in scope
@@ -289,6 +292,79 @@ The check has these limits:
 - Voltage, current and power sensors of the supply are not evaluated. The
   temperature sensors of the router remain a separate, planned check.
 
+## Default route
+
+`rtr1.academy` runs the `Default route` service with the plugin
+`bootstrap/plugins/check_cisco_default_route_cmr621.py`, which the playbook
+installs into `/omd/sites/demo/local/lib/nagios/plugins`. The service is
+rendered only for a Cisco device with `default_route_checks: true` in the
+inventory; today only the router carries the flag.
+
+The route is read from the standard `ipRouteTable` of IP-MIB, which every
+Cisco IOS and IOS-XE image implements, so the check needs no vendor MIB:
+
+| Object | OID | Use |
+| --- | --- | --- |
+| `ipRouteDest` | `1.3.6.1.2.1.4.21.1.1` | find the row with the destination `0.0.0.0` |
+| `ipRouteIfIndex` | `1.3.6.1.2.1.4.21.1.2` | interface the route points to |
+| `ipRouteNextHop` | `1.3.6.1.2.1.4.21.1.7` | next hop of the route |
+| `ipRouteType` | `1.3.6.1.2.1.4.21.1.8` | `direct(3)`, `indirect(4)`, `invalid(2)` |
+| `ipRouteProto` | `1.3.6.1.2.1.4.21.1.9` | how the route was learned |
+| `ifDescr` | `1.3.6.1.2.1.2.2.1.2` | name of that interface |
+| `ifOperStatus` | `1.3.6.1.2.1.2.2.1.8` | operational state of that interface |
+
+One walk returns the whole route table, the plugin then issues a single
+`snmpget` for the interface of the chosen row. The row is selected by the
+destination value, never by a hardcoded index.
+
+| Condition | State |
+| --- | --- |
+| the default route is present and its interface is `up(1)` | OK |
+| `ipRouteType` is `invalid(2)`, the camouflage a routing protocol uses while it withdraws the route | CRITICAL |
+| there is no row with the destination `0.0.0.0` | CRITICAL |
+| the interface is `down(2)`, `testing(3)`, `dormant(5)`, `notPresent(6)` or `lowerLayerDown(7)` | CRITICAL |
+| the route is indirect and reports no next hop | WARNING |
+| the interface is `unknown(4)`, the row has no `ipRouteIfIndex`, or SNMP fails | UNKNOWN |
+
+Example outputs of the unit tests, not captured from the device:
+
+    OK - default route via 10.5.5.1 on GigabitEthernet0/0/0 (static, indirect) | default_routes=1 route_if_up=1
+    0.0.0.0/0 via 10.5.5.1, GigabitEthernet0/0/0 (ifIndex 1), ifOperStatus up, proto static, type indirect
+    CRITICAL - no default route in ipRouteTable | default_routes=0 route_if_up=0
+
+The service runs every minute with three attempts one minute apart, so a route
+that disappears for less than two minutes is not reported and a failover of
+the routing protocol does not alert. Every SNMP request shares a deadline of
+30 seconds, below the service check timeout of the core. The plugin never
+prints the community.
+
+**Status:** implemented in Git, pending deployment and live confirmation. The
+`ipRouteTable` objects are standard MIB-II and every Cisco IOS image answers
+them, but the default route of this router has not been read from the device
+yet. Confirm it from the monitoring VM before the deployment:
+
+```sh
+snmpwalk -v2c -c <community> 10.7.0.101 1.3.6.1.2.1.4.21.1.1
+snmpwalk -v2c -c <community> 10.7.0.101 1.3.6.1.2.1.4.21.1
+```
+
+The check has these limits:
+
+- Only the first row with the destination `0.0.0.0` is reported. A second
+  default route, for example a floating static one, is not evaluated, so a
+  device that lost one of two default routes keeps an OK state.
+- `ipRouteTable` is the global routing table. A default route inside a VRF is
+  not visible without the community indexing of the VRF context, and this
+  router has no VRF in scope.
+- The next hop is not probed with ICMP: the monitoring VM does not have to
+  reach it. The evidence is the operational state of the interface the route
+  points to, so a next hop that fails behind a link that stays up is not
+  detected. Where the next hop is a monitored device, its own `Host alive`
+  check covers that.
+- A default route that a routing protocol keeps in the table while the path
+  behind it is broken is reported OK. The check states that a default route
+  exists, not that the ISP path works.
+
 ## The commands
 
 The check commands are defined in `bootstrap/nagios/commands.cfg`. The SNMP
@@ -305,6 +381,11 @@ TimeTicks and appends the colon of the Nagios range, so the rendered value is
 `check_cisco_power_cmr621` calls the local plugin with the host address and
 the `$USER2$` community. It has no threshold arguments: the state is derived
 from the operational state reported by the device.
+
+`check_cisco_default_route_cmr621` calls the local plugin with the host
+address and the `$USER2$` community. It has no threshold arguments either: the
+state is derived from the route and from the operational state of the
+interface the route points to.
 
 ## Notifications
 

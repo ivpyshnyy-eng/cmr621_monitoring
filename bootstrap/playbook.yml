@@ -139,6 +139,14 @@
         group: "{{ omd_site }}"
         mode: "0755"
 
+    - name: Install the Cisco default route plugin
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/plugins/check_cisco_default_route_cmr621.py"
+        dest: "/omd/sites/{{ omd_site }}/local/lib/nagios/plugins/check_cisco_default_route_cmr621"
+        owner: "{{ omd_site }}"
+        group: "{{ omd_site }}"
+        mode: "0755"
+
     - name: Install the Telegram notification script
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/scripts/notify_telegram_cmr621.sh"

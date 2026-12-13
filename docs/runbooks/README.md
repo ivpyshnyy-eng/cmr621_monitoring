@@ -12,6 +12,7 @@ it opens offline and prints readably.
 | --- | --- | --- |
 | [sw3.academy-memory-usage.html](sw3.academy-memory-usage.html) | Memory usage, warning at 80% | `sw3.academy` (10.7.99.6) |
 | [rtr1.academy-power-supply.html](rtr1.academy-power-supply.html) | Power supply, CRITICAL when a supply is off or not functioning | `rtr1.academy` (10.7.0.101) |
+| [rtr1.academy-default-route.html](rtr1.academy-default-route.html) | Default route, CRITICAL when the route is absent, invalid or its interface is down | `rtr1.academy` (10.7.0.101) |
 | [wifi.academy-registered-caps.html](wifi.academy-registered-caps.html) | Registered CAPs, critical below 4 | `wifi.academy` (172.16.1.2) |
 | [wifi.school-registered-caps.html](wifi.school-registered-caps.html) | Registered CAPs, critical below 3 | `wifi.school` (192.168.1.2) |
 | [cap.floor1.academy-associated-wireless-clients.html](cap.floor1.academy-associated-wireless-clients.html) | Associated wireless clients, disabled in the inventory until the CAP firmware populates the MIB | `cap.floor1.academy` (172.16.0.1) |

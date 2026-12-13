@@ -99,6 +99,10 @@ devices:
     # CISCO-ENTITY-FRU-CONTROL-MIB. CISCO-ENVMON-MIB and
     # CISCO-POWER-REDUNDANCY-MIB are not implemented on this IOS-XE release.
     power_checks: true
+    # The default route lives in the standard ipRouteTable of IP-MIB, which
+    # every Cisco IOS/IOS-XE device implements. The route of this edge router
+    # is the path of the whole site to the ISP.
+    default_route_checks: true
     snmp_profile: network_ro
     ipam_address: 10.5.5.2
     ipam_tags: [cisco, router]
